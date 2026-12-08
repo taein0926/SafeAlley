@@ -1,16 +1,29 @@
 # 안전골목길 · SafeAlley
 
-인천 미추홀구에서 이동 조건에 맞는 보행 경로와 최단 경로를 비교하는 서비스입니다. 가로등·CCTV·안전시설은 등록 위치를 기준으로 표시합니다.
+**안전골목길**은 인천 미추홀구에서 가로등·CCTV·안전시설과 보행 조건을 고려해 **최단 경로와 맞춤 경로**를 비교하는 길찾기 서비스입니다.
+
+## 도입 배경
+
+늦은 시간 귀갓길을 고를 때는 거리뿐 아니라 가로등이나 CCTV가 있는지, 계단이나 건널목을 얼마나 지나야 하는지도 중요합니다. 대검찰청 「2025 범죄분석」의 2024년 전국 폭행·상해 시간대별 집계에서 밤(20:00~다음 날 03:59)의 비중은 44.6%였습니다. [범죄분석 61쪽 그림 48](https://spo.go.kr/site/spo/crimeAnalysis.do)
+
+안전골목길에서는 “가로등과 CCTV가 많은 길로, 건널목은 줄여줘”처럼 요청할 수 있습니다. 지도에서 최단·맞춤 경로의 거리, 예상 시간, 통과 시설을 나란히 확인합니다. 시설 지표는 등록 위치를 바탕으로 계산합니다.
+
+## 유사 서비스 벤치마크
+
+| 서비스 | 확인한 기능 | 비교한 관점 |
+| --- | --- | --- |
+| 네이버지도 | 추천·큰길우선·계단회피 도보 경로 | 보행 선호를 설정하는 방식 [안내](https://help.naver.com/service/5637/contents/8285) |
+| 카카오맵 | 지도와 도보 경로 상세를 함께 표시 | 지도에서 경로 결과를 읽는 방식 [안내](https://kakaomap.tistory.com/451) |
+| 서울 안심이 | 안심시설 기반 귀갓길 추천·귀가 모니터링 | 주변 시설을 경로 선택에 활용하는 방식 [안내](https://news.seoul.go.kr/welfare/archives/517373) |
+| 생활안전지도 | 치안·교통·재난 등 안전정보 지도 | 시설과 안전정보를 지도에 표시하는 방식 [안내](https://www.mois.go.kr/frt/sub/a06/b10/safemap/screen.do) |
+
+안전골목길의 핵심은 **여러 조건을 문장으로 조합**하고, 같은 출발지·도착지에서 **조건을 반영했을 때 경로가 어떻게 달라지는지** 확인하는 것입니다.
 
 ## 서비스 구성도
 
-![안전골목길 서비스 구성도. 브라우저, FastAPI, PostGIS와 Laya 4차를 포함한 GPU 모델 서비스의 연결](docs/assets/service-architecture.svg)
+![안전골목길 서버 배치 구성도. 브라우저, FastAPI, PostGIS와 Laya 4차를 포함한 GPU 모델 서비스의 연결](docs/assets/service-architecture.svg)
 
-## 주요 기능
-
-- **조건 입력** · 문장이나 음성으로 요청하거나 지도에서 출발지·도착지와 경로 조건을 직접 설정합니다. Laya 4차는 입력 중 조건을 미리 보여줍니다.
-- **경로 비교** · 가로등·CCTV·안전시설 우선, 계단·건널목 회피 등의 조건을 반영하고 최단·맞춤 경로의 거리와 예상 시간을 비교합니다.
-- **지도** · 2D·3D로 경로, 건물, 시설 위치를 확인하고 출발 시각의 날씨를 봅니다.
+FastAPI가 PostGIS의 공간 데이터를 조회해 경로를 계산합니다. Laya 4차는 입력 중 조건 미리보기, Ollama의 Gemma E2B는 최종 요청 해석, faster-whisper는 음성 인식을 맡습니다. [아키텍처](docs/architecture.md) · [Laya 구성](docs/laya-preview-provider.md)
 
 ## 로컬 실행
 
@@ -20,7 +33,7 @@ Docker Compose v2가 필요합니다. 저장소 루트에서 `.env`가 없으면
 docker compose up -d --build
 ```
 
-실행 후 [로컬 서비스](http://localhost:3000)를 엽니다. 경로 검색과 AI 기능을 사용하려면 공간 데이터와 모델을 별도로 준비합니다. [데이터 구축](docs/data-pipeline.md) · [Laya 구성과 확인 방법](docs/laya-preview-provider.md)
+실행 후 [로컬 서비스](http://localhost:3000)를 엽니다. 경로 검색과 AI 기능을 사용하려면 공간 데이터와 모델을 별도로 준비합니다. [데이터 구축](docs/data-pipeline.md) · [Laya 설정 확인](docs/laya-preview-provider.md)
 
 ## 담당 작업
 
@@ -28,6 +41,4 @@ docker compose up -d --build
 
 ## 문서
 
-[전체 문서](docs/README.md) · [아키텍처](docs/architecture.md) · [테스트](docs/testing.md) · [데이터 출처와 라이선스](NOTICE.md)
-
-[이전 실행·배포 기록](https://github.com/taein0926/SafeAlley/blob/7a127846fc2384d7be235d78bf54a960d99c904c/README.md)
+[전체 문서](docs/README.md) · [테스트](docs/testing.md) · [데이터 출처와 라이선스](NOTICE.md) · [이전 실행·배포 기록](https://github.com/taein0926/SafeAlley/blob/7a127846fc2384d7be235d78bf54a960d99c904c/README.md)
