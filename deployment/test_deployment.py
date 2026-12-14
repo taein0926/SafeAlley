@@ -54,7 +54,7 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual(manifest['sha256'][name], hashlib.sha256(data).hexdigest())
 
     def test_server_templates_use_separate_gpu_model_services(self):
-        defaults = ("gemma4:e2b", "host.docker.internal:11441",
+        defaults = ("gemma4:e4b-it-q8_0", "host.docker.internal:11441",
                     "host.docker.internal:11442", "host.docker.internal:18765",
                     "f2c270e121ef0ef595c1559a4872cb33adb1120f921d8ba2ec8c29433f14e84f")
         for name in ("deployment/.env.example", "deployment/compose.yml", "deployment/compose.vm.override.yml"):

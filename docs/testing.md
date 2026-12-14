@@ -103,7 +103,7 @@ status는 네 컨테이너의 상태·고정 설정 경로·이미지, HTTPS 인
 프런트엔드 JS/CSS, DB 상태, Ollama 모델 목록, Whisper·Laya 상태 확인 API를 검사한다.
 날씨 값·지도 전체 데이터·실제 LLM 추론·음성 전사 정확도를 검사하는 명령은 아니다.
 backend/frontend의 healthy 상태와 `/api/health`, 지도 타일을 확인한다.
-backend의 실제 `OLLAMA_MODEL=gemma4:e2b`와 `OLLAMA_BASE_URL`의 Ollama 응답을 대조하고, 모델 호출 직후 GPU 서버에서 `ollama ps`를 확인한다.
+backend의 실제 `OLLAMA_MODEL=gemma4:e4b-it-q8_0`와 `OLLAMA_BASE_URL`의 Ollama 응답을 대조하고, 모델 호출 직후 GPU 서버에서 `ollama ps`를 확인한다.
 저장소 VM override의 모델 기본값은 실제 비공개 서버 설정을 증명하지 않는다.
 
 승인된 HTTPS 또는 localhost 접속에서 짧은 음성을 직접 녹음하고 브라우저 개발자 도구의

@@ -11,7 +11,7 @@ services:
       - map_tiles:/map-tiles:ro
     environment:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11441}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e2b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b-it-q8_0}
       STT_REMOTE_URL: ${STT_REMOTE_URL:-http://host.docker.internal:11442}
       STT_LOCAL_FALLBACK: "false"
       INTENT_PREVIEW_PROVIDER: laya

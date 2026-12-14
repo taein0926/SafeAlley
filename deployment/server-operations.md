@@ -4,7 +4,7 @@
 
 | 기능 | GPU 서버 모델 | GPU 서버 루프백 | VM의 SSH 루프백 | VM 백엔드 주소 |
 | --- | --- | --- | --- | --- |
-| 최종 요청 해석 | Ollama `gemma4:e2b` | `127.0.0.1:11434` | `127.0.0.1:21441` | `http://host.docker.internal:11441` |
+| 최종 요청 해석 | Ollama `gemma4:e4b-it-q8_0` | `127.0.0.1:11434` | `127.0.0.1:21441` | `http://host.docker.internal:11441` |
 | 음성 인식 | Whisper `small`, CUDA | `127.0.0.1:18081` | `127.0.0.1:21442` | `http://host.docker.internal:11442` |
 | 입력 중 조건 미리보기 | Laya 4차 `Laya4_best3300`, CUDA | `127.0.0.1:18761` | `127.0.0.1:28765` | `http://host.docker.internal:18765` |
 

@@ -8,7 +8,7 @@ VM 앱의 소스 압축본과 GPU 추론 서버의 실행 자산을 따로 관�
 
 | 기능 | GPU 실행기 | GPU 서버 루프백 | VM SSH 루프백 | VM 백엔드 주소 |
 | --- | --- | --- | --- | --- |
-| 최종 요청 해석 | Ollama `gemma4:e2b` | `127.0.0.1:11434` | `127.0.0.1:21441` | `http://host.docker.internal:11441` |
+| 최종 요청 해석 | Ollama `gemma4:e4b-it-q8_0` | `127.0.0.1:11434` | `127.0.0.1:21441` | `http://host.docker.internal:11441` |
 | 음성 입력 | faster-whisper `small`, CUDA INT8 FP16 | `127.0.0.1:18081` | `127.0.0.1:21442` | `http://host.docker.internal:11442` |
 | 조건 미리보기 | PyTorch CUDA `Laya4_best3300` | `127.0.0.1:18761` | `127.0.0.1:28765` | `http://host.docker.internal:18765` |
 
@@ -16,7 +16,7 @@ VM의 `private/service-env/backend.env`에 운영 설정을 둡니다.
 
 ```dotenv
 OLLAMA_BASE_URL=http://host.docker.internal:11441
-OLLAMA_MODEL=gemma4:e2b
+OLLAMA_MODEL=gemma4:e4b-it-q8_0
 STT_REMOTE_URL=http://host.docker.internal:11442
 STT_LOCAL_FALLBACK=false
 INTENT_PREVIEW_PROVIDER=laya

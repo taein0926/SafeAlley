@@ -9,7 +9,7 @@
 
 - [ ] 배포 소스 커밋, 전달본 게시 커밋, 운영 VM에 적용된 커밋을 확인한다. 소스 압축본의 `release.json`에 배포 소스 커밋이 기록된다.
 - [ ] VM의 고정 `runtime/compose.json`과 `private/service-env`에서 앱 설정을 확인한다.
-- [ ] GPU 서버의 Gemma `gemma4:e2b`, Whisper `small`, Laya `Laya4_best3300`이 CUDA에서 응답하는지 확인한다.
+- [ ] GPU 서버의 Gemma `gemma4:e4b-it-q8_0`, Whisper `small`, Laya `Laya4_best3300`이 CUDA에서 응답하는지 확인한다.
 - [ ] VM 백엔드에서 Docker 전달기 `:11441`, `:11442`, `:18765`를 거쳐 세 모델에 접근하는지 확인한다. [포트 매핑](ai-setup.md)
 - [ ] VM 터널·전달기의 실행과 자동 시작, GPU 호스트 지문, 전용 SSH 키 사용 범위를 확인한다.
 - [ ] 전달기의 바인딩·Docker CIDR, GPU API의 루프백 바인딩과 Laya 체크포인트 해시를 확인한다.

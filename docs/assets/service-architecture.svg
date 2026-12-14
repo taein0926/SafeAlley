@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2000" height="940" viewBox="0 0 2000 940" role="img" aria-labelledby="title description">
 <title id="title">SafeAlley 서버 배포 구성도</title>
-<desc id="description">브라우저는 HTTPS로 서비스 VM에 접속하고 OSM 배경 타일을 직접 요청해 지도를 그린다. VM의 Nginx는 /api 요청을 FastAPI로 중계한다. FastAPI는 PostgreSQL·PostGIS를 조회하고 Docker 내부 전달기와 VM 전용 SSH 터널을 거쳐 별도 GPU 서버의 루프백 API를 호출한다. GPU 서버는 Ollama gemma4:e2b, Laya4_best3300, Whisper small을 실행한다.</desc>
+<desc id="description">브라우저는 HTTPS로 서비스 VM에 접속하고 OSM 배경 타일을 직접 요청해 지도를 그린다. VM의 Nginx는 /api 요청을 FastAPI로 중계한다. FastAPI는 PostgreSQL·PostGIS를 조회하고 Docker 내부 전달기와 VM 전용 SSH 터널을 거쳐 별도 GPU 서버의 루프백 API를 호출한다. GPU 서버는 Ollama gemma4:e4b-it-q8_0, Laya4_best3300, Whisper small을 실행한다.</desc>
 <defs>
 <style>
 text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif;fill:#23374b}
@@ -91,7 +91,7 @@ text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif
 <rect x="599" y="762" width="732" height="45" rx="17" class="banner"/><text x="965" y="791.7" text-anchor="middle" class="header" style="font-size:28px">별도 GPU 서버 · NVIDIA A2</text>
 <use href="#ollama" x="626" y="821" width="54" height="70"/>
 <text x="754" y="840" text-anchor="middle" class="product">Ollama</text>
-<text x="754" y="875" text-anchor="middle" class="product" style="font-size:20px">gemma4:e2b</text>
+<text x="754" y="875" text-anchor="middle" class="product" style="font-size:18px">gemma4:e4b-it-q8_0</text>
 <text x="965" y="840" text-anchor="middle" class="product">Laya 4차 · CUDA</text>
 <text x="965" y="875" text-anchor="middle" class="product" style="font-size:20px">Laya4_best3300</text>
 <text x="1185" y="840" text-anchor="middle" class="product">faster-whisper</text>
