@@ -7,7 +7,7 @@ Git push는 저장소의 소스를 갱신합니다. 운영 VM에 적용된 배�
 
 서비스 VM은 웹·FastAPI·PostGIS·날씨 배치를 실행합니다. 별도 GPU 서버의 Ollama `gemma4:e4b-it-q8_0`, Whisper `small`, Laya 4차 `Laya4_best3300`이 추론을 처리합니다. 두 서버는 VM 전용 SSH 터널로 연결하며 systemd에서 모델 서비스와 터널을 유지합니다.
 
-VM 앱 배포에는 고정 `runtime/compose.json`과 `runtime/update.py`를 사용합니다. [연결 포트와 복구](../docs/ai-setup.md) · [2026-12-14 전환 검증](../docs/vm-gpu-deployment-2026-12-14.md)
+VM 앱 배포에는 고정 `runtime/compose.json`과 `runtime/update.py`를 사용합니다. [서비스 구성도](../docs/architecture.md#서비스-구성) · [연결 포트와 복구](../docs/ai-setup.md) · [2026-12-14 전환 검증](../docs/vm-gpu-deployment-2026-12-14.md)
 
 ## VM 웹 접속·관리자 SSH
 

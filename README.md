@@ -25,9 +25,11 @@
 
 ## 서비스 구성도
 
-![안전골목길 서비스 구성도. 웹·FastAPI·PostGIS는 VM에서, Gemma·Whisper·Laya 4차는 별도 GPU 서버에서 실행](docs/assets/service-architecture.svg)
+![안전골목길 서비스 구성도. 브라우저에서 서비스 VM으로 접속하고, 별도 작업 환경에서 PostGIS에 공간 데이터를 적재하며, VM은 SSH 터널로 GPU 서버를 호출합니다.](docs/assets/service-architecture.svg)
 
-서비스 VM에서 웹·FastAPI·PostGIS·날씨 배치를 실행합니다. FastAPI는 장소 조회와 경로 계산을 맡고, VM 전용 SSH 터널로 별도 GPU 서버의 Ollama `gemma4:e4b-it-q8_0`, Whisper `small`, Laya 4차 `Laya4_best3300`을 호출합니다. 이 구성은 사용자 PC를 켜 둘 필요 없이 동작합니다. [아키텍처](docs/architecture.md) · [AI 연결과 복구](docs/ai-setup.md)
+브라우저는 서비스 VM의 웹 화면을 열고, FastAPI는 PostGIS의 도로망·건물·안전시설을 조회해 지도 데이터를 제공하고 보행 경로를 계산합니다. 공간 데이터는 별도 작업 환경의 `data_pipeline/`에서 정제해 PostGIS에 적재합니다.
+
+Gemma의 길찾기 요청 해석, Whisper의 음성 인식, Laya 4차의 조건 미리보기는 별도 GPU 서버에서 실행합니다. FastAPI는 VM 전용 SSH 터널을 통해 모델을 호출합니다. [아키텍처](docs/architecture.md) · [운영 모델과 연결 포트](docs/ai-setup.md)
 
 ## 로컬 실행
 
