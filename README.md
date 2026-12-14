@@ -45,4 +45,4 @@ docker compose up -d --build
 
 ## 문서
 
-[전체 문서](docs/README.md) · [테스트](docs/testing.md) · [데이터 출처와 라이선스](NOTICE.md) · [이전 실행·배포 기록](https://github.com/taein0926/SafeAlley/blob/7a127846fc2384d7be235d78bf54a960d99c904c/README.md)
+[서버 배포](deployment/README.md) · [전체 문서](docs/README.md) · [테스트](docs/testing.md) · [데이터 출처와 라이선스](NOTICE.md) · [이전 실행·배포 기록](https://github.com/taein0926/SafeAlley/blob/7a127846fc2384d7be235d78bf54a960d99c904c/README.md)

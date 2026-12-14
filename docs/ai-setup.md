@@ -2,6 +2,8 @@
 
 서비스 VM은 Nginx·FastAPI·PostGIS·날씨 배치를 실행합니다. FastAPI의 모델 요청은 Docker 내부 전달기와 VM 전용 SSH 터널을 거쳐 별도 GPU 서버로 전달됩니다. 터널과 추론 서비스는 systemd로 관리합니다. [구성도](assets/service-architecture.svg) · [전환 검증](vm-gpu-deployment-2026-12-14.md)
 
+VM 앱의 소스 압축본과 GPU 추론 서버의 실행 자산을 따로 관리합니다. 새 VM이나 GPU 서버를 준비할 때는 모델 API, systemd 설정, VM 전용 SSH 터널과 Docker 내부 전달기를 별도로 준비합니다.
+
 ## 모델과 실제 연결
 
 | 기능 | GPU 실행기 | GPU 서버 루프백 | VM SSH 루프백 | VM 백엔드 주소 |

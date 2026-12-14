@@ -30,7 +30,7 @@ def wav(seconds=1, value=0):
     (b'', 'audio/wav', 422), (b'bad', 'audio/wav', 422),
     (b'bad', 'text/plain', 415), (b'x' * (speech.MAX_BYTES + 1), 'audio/webm', 413),
     (wav(), 'audio/wav', 422), (wav(31, 500), 'audio/wav', 413),
-])
+], ids=['empty', 'invalid-wav', 'unsupported-format', 'too-large', 'silence', 'too-long'])
 def test_audio_limits(payload, content_type, expected):
     assert client.post('/api/speech/transcribe', content=payload,
                        headers={'Content-Type': content_type}).status_code == expected
@@ -117,12 +117,12 @@ def test_gpu_rejects_invalid_audio_without_cpu_fallback(monkeypatch):
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize('remote', ['', 'http://pc-whisper:18081'])
+@pytest.mark.parametrize('remote', ['', 'http://stt-service:18081'])
 @pytest.mark.parametrize('failure', ['connect', 'busy'])
 def test_remote_only_never_starts_local_model(monkeypatch, remote, failure):
     class ForbiddenModel:
         def transcribe(self, *_args, **_kwargs):
-            pytest.fail('PC 전용 모드에서는 API 서버가 모델을 실행하면 안 됩니다.')
+            pytest.fail('원격 음성 인식 전용 모드에서는 백엔드가 로컬 모델을 실행하면 안 됩니다.')
     def unavailable(*_args, **_kwargs):
         if failure == 'connect':
             raise httpx.ConnectError('unavailable')
@@ -134,4 +134,5 @@ def test_remote_only_never_starts_local_model(monkeypatch, remote, failure):
     response = client.post('/api/speech/transcribe', content=wav(1, 500),
                            headers={'Content-Type': 'audio/wav'})
     assert response.status_code == 503
+    assert response.json()['detail'] == '음성 인식 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
     assert not speech._lock.locked()

@@ -22,7 +22,7 @@
 운영 요청은 브라우저 → VM FastAPI → Docker 내부 전달기 `host.docker.internal:11442` →
 VM 전용 SSH 터널 → GPU 서버의 Whisper `127.0.0.1:18081` 순서로 처리한다.
 Whisper는 `STT_MODEL=small`, `STT_DEVICE=cuda`에서 CUDA INT8 FP16을 사용하고 동시 추론은 한 건으로 제한한다.
-`STT_LOCAL_FALLBACK=false`일 때 모델 연결 장애를 사용자에게 안내한다. [서버 AI 연결](ai-setup.md)
+`STT_LOCAL_FALLBACK=false`일 때 모델 연결에 실패하면 “음성 인식 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.”라는 메시지를 반환한다. [서버 AI 연결](ai-setup.md)
 
 GPU 실행기는 [gpu_stt_server.py](../backend/app/services/gpu_stt_server.py),
 FastAPI 중계·선택형 대체 구현은 [speech_service.py](../backend/app/services/speech_service.py)에 있다.

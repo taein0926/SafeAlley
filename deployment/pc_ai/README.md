@@ -1,9 +1,9 @@
-# PC의 Gemma·Whisper·Laya를 함께 사용하는 구성
+# 개발용 PC 모델과 이전 VM 연결 기록
 
 이 문서는 로컬 개발과 이전 VM의 PC 모델 연결 기록이다. 현재 운영 VM은 별도 GPU 서버로 연결한다. [현재 서버 AI 구성](../../docs/ai-setup.md)
 이전 외부 GPU 서버는 이 구성에서 사용하지 않는다.
 
-| 기능 | PC 실행 위치 | VM backend의 연결 주소 |
+| 기능 | PC 실행 위치 | 이전 시험 VM의 백엔드 주소 |
 |---|---|---|
 | 자연어 길찾기 | Ollama `gemma4:e2b-it-qat`, GPU, context 4096 | `http://host.docker.internal:11439` |
 | 음성 입력 | `pc-whisper`, small, CPU INT8, 2스레드 | `http://host.docker.internal:11440` |
@@ -43,7 +43,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File deployment/pc_ai/start.p
 기본 실행은 로컬 서비스와 모델만 준비하며 VM에는 연결하지 않는다.
 실제 기동 대상은 database·backend·frontend·pc-whisper·pc-laya다. 로컬 날씨 배치도 필요하면
 같은 Compose 조합으로 `docker compose -f docker-compose.yml -f deployment/compose.pc-ai.yml up -d weather`를 실행한다.
-사용자가 VM 연결을 요청했을 때만 다음 명령을 실행한다. 로그인 자동 연결은 등록하지 않는다.
+다음 명령은 당시 PC 모델을 시험 VM에 연결할 때 사용했다. 현재 운영 연결은 [서버 AI 안내](../../docs/ai-setup.md)를 따른다.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File deployment/pc_ai/start.ps1 -ConnectVm -TunnelOnly
@@ -55,7 +55,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File deployment/pc_ai/start.p
 PC 종료·절전·로그아웃 또는 인터넷 단절 중에는 AI 기능을 제공할 수 없다.
 노트북 절전 설정은 사용자가 운영 조건에 맞게 관리한다.
 
-## VM 연결과 배포
+## 이전 시험 VM의 연결 설정
 
 VM의 `/home/ltmetric/safealley-pc-ai/compose.json`은 작은 TCP 전달기만 실행한다.
 `relay.py`는 Docker 전용 호스트 주소에만 바인딩하고 지정한 앱 네트워크 CIDR만 허용한다.
@@ -82,7 +82,7 @@ VM 앱 배포는 기존 `safealley-deploy/runtime/update.py` 절차를 사용하
 관리자 접속은 서버가 허용한 비밀번호 또는 별도 관리자 키를 사용한다. 위 PC AI 전용 키는
 터널만 허용하므로 셸 명령·SCP용으로 사용하지 않는다. 비밀번호는 터미널에 직접 입력한다.
 
-## 확인 방법
+## 이전 PC·시험 VM 연결 확인
 
 `docker compose ps`, `ollama ps`와 비공개 `tunnel-manager.log`를 확인한다.
 PC의 `127.0.0.1:18081/health`, `127.0.0.1:18761/health`가 준비 상태여야 한다.

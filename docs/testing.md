@@ -100,7 +100,7 @@ docker compose -p safealley-deploy -f ~/safealley-deploy/runtime/compose.json ps
 ```
 
 status는 네 컨테이너의 상태·고정 설정 경로·이미지, HTTPS 인증서 검증·HTTP 이동,
-프론트 JS/CSS·DB health와 적용된 Ollama 모델 목록·Whisper/Laya ready endpoint를 확인한다.
+프런트엔드 JS/CSS, DB 상태, Ollama 모델 목록, Whisper·Laya 상태 확인 API를 검사한다.
 날씨 값·지도 전체 데이터·실제 LLM 추론·음성 전사 정확도를 검사하는 명령은 아니다.
 backend/frontend의 healthy 상태와 `/api/health`, 지도 타일을 확인한다.
 backend의 실제 `OLLAMA_MODEL=gemma4:e2b`와 `OLLAMA_BASE_URL`의 Ollama 응답을 대조하고, 모델 호출 직후 GPU 서버에서 `ollama ps`를 확인한다.
@@ -117,7 +117,7 @@ VM 이미지 정리는 `runtime/update.py clean-images --dry-run`으로 대상�
 업데이터 안전 테스트에는 현재·직전 복구 이미지, 중지된 컨테이너, Workhub 등 다른 프로젝트의
 태그·digest 공유 보호, 삭제 직전 재조회, 태그 변경·Docker 오류 시 중단 검사가 포함된다.
 전체 이미지/빌드 캐시 prune과 강제 삭제는 하지 않으며, 실제 정리 후에는 보호 참조·컨테이너
-동일성 및 HTTPS·GPU 모델 endpoint를 재확인한다. 실제 롤백과 DB 복원은 별도 시험으로 진행한다.
+동일성과 HTTPS·GPU 모델 API 연결을 재확인한다. 실제 롤백과 DB 복원은 별도 시험으로 진행한다.
 이미지 이름 규칙은 한국 시간 변환·날짜 경계·커밋 형식·기존 태그 덮어쓰기 차단 및
 `safealley-release/database` 보존을 테스트한다. DB는 앱 이미지 태그 생성/재빌드 대상에서 제외한다.
 이전 실행 템플릿의 모델 기본값 일치와 개발용 PC AI override의 별도 모델 설정, OSM의 비데모 기본값, 건물 CLI의 MOLIT 기본 출처와 명시적

@@ -89,7 +89,11 @@ def build_package(output, ref="HEAD"):
         "source_mode": "git-commit",
         "working_tree_changes": False,
         "local_working_tree_changes_present": bool(git("status", "--porcelain")),
-        "requires": "Docker Compose, Python 3.10+, internet, private server .env, existing DB volumes or initial restore; PC model runtime and SSH connection in PC AI mode",
+        "requires": (
+            "Docker Compose, Python 3.10 이상, 의존성 다운로드 환경, 비공개 서비스 설정과 기존 또는 복원한 PostGIS 데이터베이스. "
+            "VM·GPU 서버 분리 운영에는 GPU 추론 API, VM 전용 SSH 터널, Docker 내부 전달기가 필요합니다. "
+            "PC 모델 연결은 별도의 개발·기존 시험 구성입니다."
+        ),
         "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in payload.items()},
     }
     output.parent.mkdir(parents=True, exist_ok=True)

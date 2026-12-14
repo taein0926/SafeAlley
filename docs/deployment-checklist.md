@@ -7,14 +7,14 @@
 
 ## 구성·접근
 
-- [ ] 배포 source commit과 전달본 commit을 구분하고, 미커밋 파일은 패키지에 포함되지 않음을 확인한다.
+- [ ] 배포 소스 커밋, 전달본 게시 커밋, 운영 VM에 적용된 커밋을 확인한다. 소스 압축본의 `release.json`에 배포 소스 커밋이 기록된다.
 - [ ] VM의 고정 `runtime/compose.json`과 `private/service-env`에서 앱 설정을 확인한다.
 - [ ] GPU 서버의 Gemma `gemma4:e2b`, Whisper `small`, Laya `Laya4_best3300`이 CUDA에서 응답하는지 확인한다.
 - [ ] VM 백엔드에서 Docker 전달기 `:11441`, `:11442`, `:18765`를 거쳐 세 모델에 접근하는지 확인한다. [포트 매핑](ai-setup.md)
 - [ ] VM 터널·전달기의 실행과 자동 시작, GPU 호스트 지문, 전용 SSH 키 사용 범위를 확인한다.
 - [ ] 전달기의 바인딩·Docker CIDR, GPU API의 루프백 바인딩과 Laya 체크포인트 해시를 확인한다.
 - [ ] 현재 연결은 외부 HTTPS :21802 → VM :8081 → frontend :80(TLS). HTTP 자동 이동·자체 서명 인증서 경고·마이크 권한과 인증서 만료를 확인한다.
-- [ ] runtime/update.py status로 버전·HTTPS·정적 파일·DB·GPU 모델 endpoint를 확인하고 실제 검색·녹음은 별도로 검증한다.
+- [ ] `runtime/update.py status`로 버전·HTTPS·정적 파일·DB·GPU 모델 API 연결을 확인하고 실제 검색·녹음은 별도로 검증한다.
 - [ ] 새 배포는 tar.gz와 .sha256을 함께 업로드하고 update --archive로 갱신한다. DB 볼륨·TLS·터널을 보존한다.
 - [ ] Compose/DB init/Nginx 변경은 고정 운영 설정과 별도 검토한다. 새 migration은 검토 후 --allow-migration으로만 승인하며, DB 변경 후 자동 앱 롤백이 불가능할 수 있음을 확인한다.
 - [ ] DB/backend/Ollama를 외부 공개하지 않는다. user_id는 로그인 기능이 아니다.
