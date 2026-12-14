@@ -142,7 +142,7 @@ def test_find_nearest_road_node_uses_spatial_prefilter_and_falls_back(monkeypatc
     node = road_repository.find_nearest_road_node(126.67, 37.46, source="osm")
     assert node is not None and node.node_id == 10
     assert len(executed) == 1
-    assert "ST_DWithin(geom, input_point.geom, %s)" in executed[0][0]
+    assert "ST_DWithin(road_segments.geom, input_point.geom, %s)" in executed[0][0]
     assert executed[0][1][-1] == road_repository._SNAP_PREFILTER_RADIUS_M
 
     # When nothing is inside 2 km, fall back to unbounded search to preserve exact snap error distance.
