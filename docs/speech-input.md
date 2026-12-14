@@ -27,7 +27,6 @@ Whisper는 `STT_MODEL=small`, `STT_DEVICE=cuda`에서 CUDA INT8 FP16을 사용�
 GPU 실행기는 [gpu_stt_server.py](../backend/app/services/gpu_stt_server.py),
 FastAPI 중계·선택형 대체 구현은 [speech_service.py](../backend/app/services/speech_service.py)에 있다.
 GPU 서버에서 `HF_HUB_OFFLINE=1`과 기존 모델 캐시를 사용한다. 모델 파일은 별도 보관한다.
-로컬 실행 예시는 [PC AI 개발 기록](../deployment/pc_ai/README.md)을 참고한다.
 
 `POST /api/speech/transcribe`는 raw audio body를 받고
 `text / language / model / device / duration_s / latency_ms`를 반환한다.

@@ -8,9 +8,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
+from urllib.parse import urlsplit
 import urllib.request
 
 HERE = Path(__file__).resolve().parent
@@ -41,9 +41,11 @@ def validate():
     password = config["services"]["database"]["environment"]["POSTGRES_PASSWORD"]
     if len(password) < 24 or password.lower().startswith(("change", "example", "safealley")):
         raise ValueError("Use a unique, random DB password of at least 24 characters.")
-    image = config["services"]["ollama"]["image"]
-    if not re.fullmatch(r"ollama/ollama(?::[A-Za-z0-9_.-]+|@sha256:[a-f0-9]{64})", image) or image.endswith(":latest"):
-        raise ValueError("OLLAMA_IMAGE must be an explicit official version tag/digest, not latest.")
+    backend = config["services"]["backend"]["environment"]
+    for key in ("OLLAMA_BASE_URL", "STT_REMOTE_URL", "LAYA_PREVIEW_URL"):
+        address = urlsplit(backend.get(key, ""))
+        if address.scheme not in {"http", "https"} or not address.hostname or address.username is not None:
+            raise ValueError(f"{key}에 GPU 서버로 연결되는 내부 API 주소를 설정하세요.")
     return config
 
 
@@ -103,7 +105,7 @@ def restore(path, confirmation):
         if stream.read(5) != b"PGDMP":
             raise ValueError("Only a trusted pg_dump custom-format backup is accepted.")
     active = run(compose("ps", "--services", "--status", "running"), capture_output=True, text=True)
-    if set(active.stdout.split()) - {"database", "ollama"}:
+    if set(active.stdout.split()) - {"database"}:
         raise ValueError("Stop deployment app services before restore; do not restore into a live app.")
     assert_empty_database()
     with path.open("rb") as stream:
@@ -113,14 +115,31 @@ def restore(path, confirmation):
     print("Restore complete. Existing data was not overwritten; run migrate next.")
 
 
-def prepare_models(config):
-    run(compose("up", "-d", "--wait", "--wait-timeout", "180", "ollama"))
-    run(compose("exec", "-T", "ollama", "ollama", "pull",
-                config["services"]["backend"]["environment"]["OLLAMA_MODEL"]))
-    code = ("import os; from faster_whisper import WhisperModel; "
-            "WhisperModel(os.environ['STT_MODEL'],device='cpu',compute_type='int8',"
-            "download_root=os.environ['STT_MODEL_DIR']); print('STT model ready')")
-    run(compose("run", "--rm", "--no-deps", "backend", "python", "-c", code))
+def verify_model_endpoints(*, running):
+    probe = """
+import json
+import os
+from urllib.request import urlopen
+
+def read(key, path):
+    try:
+        with urlopen(os.environ[key].rstrip('/') + path, timeout=8) as response:
+            return json.load(response)
+    except Exception:
+        raise SystemExit(f'{key} 연결에 실패했습니다. VM 터널과 GPU 서버 상태를 확인하세요.') from None
+
+if os.environ['OLLAMA_MODEL'] not in {entry['name'] for entry in read('OLLAMA_BASE_URL', '/api/tags')['models']}:
+    raise SystemExit('GPU 서버에 설정된 Gemma 모델이 없습니다.')
+whisper = read('STT_REMOTE_URL', '/health')
+if not whisper.get('ready') or whisper.get('device') != 'cuda':
+    raise SystemExit('Whisper CUDA 서비스가 준비되지 않았습니다.')
+laya = read('LAYA_PREVIEW_URL', '/health')
+if not laya.get('ready') or laya.get('device') != 'cuda' or laya.get('checkpoint_sha256') != os.environ['LAYA_CHECKPOINT_SHA256']:
+    raise SystemExit('Laya CUDA 서비스 상태 또는 체크포인트를 확인하세요.')
+print('GPU 서버의 Gemma·Whisper·Laya 연결 확인')
+"""
+    action = ("exec", "-T") if running else ("run", "--rm", "--no-deps")
+    run(compose(*action, "backend", "python", "-c", probe))
 
 
 def verify(config):
@@ -128,9 +147,7 @@ def verify(config):
     run(compose("exec", "-T", "backend", "alembic", "heads"))
     run(compose("exec", "-T", "backend", "python", "-c",
                 "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=5); print('DB/PostGIS/API healthy')"))
-    run(compose("exec", "-T", "ollama", "nvidia-smi"))
-    run(compose("exec", "-T", "ollama", "ollama", "list"))
-    run(compose("exec", "-T", "ollama", "ollama", "ps"))
+    verify_model_endpoints(running=True)
     port = config["services"]["frontend"]["ports"][0]
     host = port.get("host_ip", "127.0.0.1")
     if host == "0.0.0.0":
@@ -139,7 +156,7 @@ def verify(config):
         with urllib.request.urlopen(f"http://{host}:{port['published']}{endpoint}", timeout=10) as response:
             if response.status != 200:
                 raise ValueError("Frontend/API health check failed.")
-    print("Basic checks passed. Still verify real routes, weather, microphone over HTTPS and GPU inference.")
+    print("웹·DB·GPU 모델 API 연결을 확인했습니다. 실제 경로와 음성 인식은 공개 HTTPS에서 확인하세요.")
 
 
 def main():
@@ -159,14 +176,14 @@ def main():
     config = None if args.source_local else validate()
     if args.action == "check":
         run(["docker", "info", "--format", "{{.OSType}}/{{.Architecture}}"])
-        print("Compose settings valid. GPU support must be checked on the target server.")
+        print("VM Compose 설정을 확인했습니다. GPU 서버 연결은 models로 점검하세요.")
     elif args.action == "build":
         run(compose("build", "backend", "frontend", "weather"))
-        run(compose("pull", "database", "ollama"))
+        run(compose("pull", "database"))
     elif args.action == "database":
         run(compose("up", "-d", "--wait", "--wait-timeout", "180", "database"))
     elif args.action == "models":
-        prepare_models(config)
+        verify_model_endpoints(running=False)
     elif args.action == "migrate":
         run(compose("run", "--rm", "--no-deps", "backend", "alembic", "upgrade", "head"))
     elif args.action == "heatmap":

@@ -46,7 +46,7 @@ ssh -o StrictHostKeyChecking=yes -p 22203 ltmetric@ltmetric-pms.synology.me
 - 모델 API는 GPU 서버의 루프백에 바인딩합니다. VM 전달기는 앱 Docker 네트워크에서만 요청을 받아 SSH 루프백 포트로 전달합니다.
 - FastAPI는 `host.docker.internal`의 Gemma `:11441`, Whisper `:11442`, Laya `:18765`를 사용합니다. 실제 모델 설정과 DB·날씨 키는 VM `private/service-env/`에 둡니다.
 - Whisper는 CUDA INT8 FP16으로 실행합니다. `STT_LOCAL_FALLBACK=false`에서는 연결 장애를 앱 오류로 전달합니다.
-- 로컬 Compose와 단일 GPU 서버 템플릿은 별도 설치에 사용합니다. 모델 포트 매핑과 systemd 단위는 [AI 연결과 복구](../docs/ai-setup.md)를 참고하세요.
+- 모델 포트 매핑과 systemd 단위는 [AI 연결과 복구](../docs/ai-setup.md)를, 서버에서 쓰는 점검 절차는 [분리형 서버 운영 안내](server-operations.md)를 참고하세요.
 
 ### 입력 중 요구사항 분석
 
@@ -176,29 +176,11 @@ status/update는 운영 설정을 임의로 최신 기본값으로 바꾸지 않
 컨테이너는 running/healthy라도 실제 장소·경로·날씨·마이크까지 자동 검증됐다는 뜻은 아닙니다.
 업데이트 후 브라우저에서 실제 문장 해석, 음성 인식, 조건 미리보기를 확인합니다. 모델 상태 확인 API는 연결과 준비 상태를 점검하는 데 사용합니다.
 
-## 이전 GPU 구성과 별도 설치 대안
+## 새 서비스 VM 준비
 
-이 절은 개발 환경과 별도 설치에서 사용하는 구성입니다.
-루트 Compose·VM override·단일 GPU 템플릿의 기본 모델 `gemma4:26b`는 유지합니다.
-과거 PC AI override는 `gemma4:e2b-it-qat`와 CPU Whisper·Laya를 명시합니다. [PC 시험 기록](pc_ai/README.md)
-
-### 이전 노트북 개발 환경에서 GPU 음성 사용
-
-로컬 Docker는 기본적으로 CPU 음성 인식을 사용합니다. 승인된 GPU 서버에 Whisper가
-설치되어 있다면, 노트북 사용자 전용 SSH 키를 GPU 서버의 Whisper 포트에만 허용하고
-로컬에서 사용할 때만 `deployment/local-gpu-stt-tunnel.ps1`을 실행해
-`127.0.0.1:11436` 터널을 엽니다. 서버 접속에는 노트북 터널이 필요하지 않습니다.
-키와 서버 지문은 사용자 `.ssh`에 두고 저장소에 넣지 않습니다. 로컬 비공개 `.env`에는
-`STT_REMOTE_URL=http://host.docker.internal:11436`을 설정합니다. GPU 연결이 끊기면
-이 로컬 구성에서는 Docker 백엔드의 CPU Whisper로 대체됩니다. 터널이 살아 있는지는
-`http://127.0.0.1:11436/health`로, 실제 음성 응답의 `device`가 `cuda`인지로 확인합니다.
-
-### 단일 GPU 서버 대안
-
-deployment/compose.yml은 GPU Ollama 컨테이너까지 같은 프로젝트에 구성하는 별도 설치 방식입니다.
-deployment/manage.py는 이 Compose와 deployment/.env를 사용하고 프로젝트 이름은 safealley-deploy입니다.
-Linux NVIDIA 드라이버/Container Toolkit, Docker Compose, Python 3.10+가 필요합니다.
-서버에 이미 Ollama가 있다면 위 분리 방식과 이 대안을 구분해 운영자가 결정합니다.
+`deployment/compose.yml`과 `deployment/.env.example`은 별도 GPU 서버에 연결하는 신규 서비스 VM용입니다.
+운영 VM을 갱신할 때는 고정 `runtime/compose.json`과 `runtime/update.py`를 사용합니다.
+신규 VM에서는 Docker Compose와 Python 3.10 이상을 준비하고, GPU 서버의 모델 API와 VM의 SSH 터널·Docker 내부 전달기를 먼저 연결합니다. [분리형 서버 운영](server-operations.md)
 
 ```bash
 cp deployment/.env.example deployment/.env
@@ -215,12 +197,9 @@ python3 deployment/manage.py start
 python3 deployment/manage.py verify
 ```
 
-approved-transfer 경로는 실제 승인된 백업으로 바꿉니다.
-체크섬/빈 DB/앱 정지 검사를 통과해야 복원하며 --clean으로 삭제하지 않습니다.
-POSTGRES_PASSWORD는 24자 이상 새 임의값, OLLAMA_IMAGE는 운영자가 승인한 고정 tag/digest를 사용합니다.
-대안 설정도 기본 모델은 `gemma4:26b`입니다. 구성에 따라 Ollama 주소·실행 위치만 다르며,
-다른 모델이 필요하면 `OLLAMA_MODEL`로 명시합니다. 기존 VM의 비공개 환경설정은 변경하지 않습니다.
-models는 모델 준비 단계이며 서비스 시작만으로 모델이 자동 준비되지는 않습니다.
+`/approved-transfer/`는 허용된 DB 백업 경로로 바꿉니다. 복원은 체크섬·빈 DB·앱 정지 확인을 거칩니다.
+`POSTGRES_PASSWORD`는 24자 이상의 고유한 값을 사용합니다. 신규 VM 템플릿의 웹 포트는 TLS 프록시용 루프백에 바인딩합니다.
+`models`는 VM 백엔드 컨테이너에서 이미 실행 중인 GPU 모델 API 세 개의 연결을 점검합니다.
 
 ## 전달·백업
 

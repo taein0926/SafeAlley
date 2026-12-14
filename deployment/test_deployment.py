@@ -53,21 +53,22 @@ class PackageTests(unittest.TestCase):
                                      "Refresh the source deployment package")
                     self.assertEqual(manifest['sha256'][name], hashlib.sha256(data).hexdigest())
 
-    def test_all_model_template_defaults_match_current_model(self):
-        defaults = {
-            ".env.example": "OLLAMA_MODEL=gemma4:26b",
-            "deployment/.env.example": "OLLAMA_MODEL=gemma4:26b",
-            "docker-compose.yml": "OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}",
-            "deployment/compose.yml": "OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}",
-            "deployment/compose.vm.override.yml": "OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}",
-            "backend/app/core/config.py": 'ollama_model: str = Field(default="gemma4:26b", min_length=1)',
-        }
-        for name, value in defaults.items():
+    def test_server_templates_use_separate_gpu_model_services(self):
+        defaults = ("gemma4:e2b", "host.docker.internal:11441",
+                    "host.docker.internal:11442", "host.docker.internal:18765",
+                    "f2c270e121ef0ef595c1559a4872cb33adb1120f921d8ba2ec8c29433f14e84f")
+        for name in ("deployment/.env.example", "deployment/compose.yml", "deployment/compose.vm.override.yml"):
             with self.subTest(name=name):
                 content = (package.ROOT / name).read_text(encoding="utf-8")
-                self.assertIn(value, content)
-                self.assertNotIn("qwen3:4b", content)
-                self.assertNotIn("qwen3.6:35b", content)
+                for value in defaults:
+                    self.assertIn(value, content)
+        compose = (package.ROOT / "deployment/compose.yml").read_text(encoding="utf-8")
+        self.assertNotIn("\n  ollama:", compose)
+        self.assertNotIn("stt_models:", compose)
+        self.assertIn('STT_LOCAL_FALLBACK: "false"', compose)
+        for path in ("deployment/compose.pc-ai.yml", "deployment/pc_ai/start.ps1",
+                     "deployment/local-gpu-stt-tunnel.ps1"):
+            self.assertFalse(package.allowed(path))
 
     def test_osm_templates_use_non_demo_initial_scores(self):
         self.assertIn("OSM_SAFETY_SCORE_MODE=uniform", (package.ROOT / ".env.example").read_text(encoding="utf-8"))
@@ -140,6 +141,14 @@ class PackageTests(unittest.TestCase):
 
 
 class OperationTests(unittest.TestCase):
+    def test_model_operation_probes_remote_endpoints_without_starting_inference_containers(self):
+        with patch("sys.argv", ["manage.py", "models"]), patch.object(manage, "validate", return_value={}), patch.object(manage, "run") as run:
+            manage.main()
+        [args] = run.call_args.args
+        self.assertEqual(args[:-1], manage.compose("run", "--rm", "--no-deps", "backend", "python", "-c"))
+        for endpoint in ("OLLAMA_BASE_URL", "STT_REMOTE_URL", "LAYA_PREVIEW_URL"):
+            self.assertIn(endpoint, args[-1])
+
     def test_heatmap_is_an_explicit_one_shot_operation(self):
         with patch("sys.argv", ["manage.py", "heatmap"]), patch.object(manage, "validate", return_value={}), patch.object(manage, "run") as run:
             manage.main()

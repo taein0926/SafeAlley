@@ -17,13 +17,10 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY_FILES = (
     "deployment/compose.yml", "deployment/.env.example", "deployment/manage.py",
-    "deployment/package.py", "deployment/README.md", "deployment/test_deployment.py",
+    "deployment/package.py", "deployment/README.md", "deployment/server-operations.md",
+    "deployment/test_deployment.py",
     "deployment/compose.vm.override.yml",
-    "deployment/compose.laya-preview.override.yml",
-    "deployment/local-gpu-stt-tunnel.ps1",
     "deployment/vm_update.py", "deployment/test_vm_update.py",
-    "deployment/compose.pc-ai.yml", "deployment/pc_ai/start.ps1",
-    "deployment/pc_ai/relay.py", "deployment/pc_ai/README.md",
 )
 ROOT_FILES = {"README.md", "NOTICE.md", ".gitignore", ".env.example", "AGENTS.md", "docker-compose.yml"}
 DENY_PARTS = {".git", ".local", ".private", "secrets", "raw", "processed", "node_modules",
@@ -91,8 +88,7 @@ def build_package(output, ref="HEAD"):
         "local_working_tree_changes_present": bool(git("status", "--porcelain")),
         "requires": (
             "Docker Compose, Python 3.10 이상, 의존성 다운로드 환경, 비공개 서비스 설정과 기존 또는 복원한 PostGIS 데이터베이스. "
-            "VM·GPU 서버 분리 운영에는 GPU 추론 API, VM 전용 SSH 터널, Docker 내부 전달기가 필요합니다. "
-            "PC 모델 연결은 별도의 개발·기존 시험 구성입니다."
+            "GPU 추론 API, VM 전용 SSH 터널, Docker 내부 전달기를 서비스 VM의 앱과 연결합니다."
         ),
         "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in payload.items()},
     }

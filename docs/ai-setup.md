@@ -62,4 +62,4 @@ python3 ~/safealley-deploy/runtime/update.py status
 2. 공개 웹에서 자연어 길찾기, 한국어 받아쓰기, Laya 조건 카드 8개를 각각 확인합니다.
 3. 모델 주소나 해시를 변경할 때는 `backend.env`를 백업하고 고정 `runtime/compose.json`으로 백엔드만 재생성합니다. 복구에는 백업 설정을 적용한 뒤 동일한 검증을 수행합니다. [VM 배포](../deployment/README.md)
 
-로컬 개발과 이전 PC 시험의 설정은 [PC AI 기록](../deployment/pc_ai/README.md)에서 확인합니다. 일반 Compose의 기본 모델은 운영 VM 설정과 별도로 관리합니다.
+신규 VM 설치와 운영 VM 갱신 절차는 [서버 배포](../deployment/README.md)에서 확인합니다. 서버에 복사해 사용하는 점검 절차는 [분리형 서버 운영 안내](../deployment/server-operations.md)에 있습니다.
