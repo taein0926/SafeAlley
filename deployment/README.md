@@ -4,13 +4,11 @@
 배포하지 않습니다. 실제 배포 commit과 설정은 서버에서 따로 확인하세요.
 비밀번호·API 키·SSH 개인키·DB 백업은 저장소/소스 ZIP에 넣지 않습니다.
 
-## 현재 구성: VM 앱 + PC의 세 모델
+## 서버 AI 구성
 
-2026-10-29부터 로컬·VM의 모델 요청은 사용자 PC의 Gemma4 E2B, Whisper small,
-Laya ONNX로 전달합니다. VM은 웹·API·DB·날씨 배치를 유지하고 추론 모델을 실행하지 않습니다.
-PC가 켜져 있고 Windows 로그인·Docker·Ollama·SSH 연결이 유지되어야 AI 기능을 사용할 수 있습니다.
-설치·기동·장애 확인은 [PC AI 운영 안내](pc_ai/README.md)를 참고하세요.
-VM 배포에는 아래 기존 고정 `runtime/compose.json`과 `vm_update.py`를 계속 사용합니다.
+서비스 VM은 웹·FastAPI·PostGIS·날씨 배치를 실행합니다. 별도 GPU 서버의 Ollama `gemma4:e2b`, Whisper `small`, Laya 4차 `Laya4_best3300`이 추론을 처리합니다. 두 서버는 VM 전용 SSH 터널로 연결하며 systemd에서 모델 서비스와 터널을 유지합니다.
+
+VM 앱 배포에는 고정 `runtime/compose.json`과 `runtime/update.py`를 사용합니다. [연결 포트와 복구](../docs/ai-setup.md) · [2026-12-14 전환 검증](../docs/vm-gpu-deployment-2026-12-14.md)
 
 ## VM 웹 접속·관리자 SSH
 
@@ -26,18 +24,16 @@ ssh -o StrictHostKeyChecking=yes -p 22203 ltmetric@ltmetric-pms.synology.me
 비밀번호를 명령 인수·스크립트·문서·로그에 저장하지 않습니다.
 `BatchMode=yes`로 실행한 키 전용 자동 접속은 비밀번호를 요청하지 않으므로 일반 SSH 접속과 구분합니다.
 
-관리자 SSH는 셸·파일 전송 작업용이며 PC AI 터널의 제한된 전용 키와 별개입니다.
-PC AI 전용 키는 서버에서 셸 실행을 차단하므로 이 키로 배포 명령이나 SCP를 실행하지 않습니다.
-PC AI 터널은 [PC AI 안내](pc_ai/README.md)의 `start.ps1 -ConnectVm -TunnelOnly`로 연결합니다.
+관리자 SSH는 셸과 파일 전송에 사용합니다. VM에서 시작하는 모델 터널은 셸 실행 권한이 없는 전용 키로 GPU 서버의 추론 포트에 연결합니다.
 
 ## 현재 요청 경로와 설정
 
 ```text
 브라우저 HTTPS :21802 → VM :8081 → frontend Nginx :80 (TLS)
                                   └→ backend(FastAPI) → PostGIS
-                                                    → 전달기 :11439 → SSH → PC Gemma E2B
-                                                    → 전달기 :11440 → SSH → PC Whisper small
-                                                    → 전달기 :18763 → SSH → PC Laya ONNX
+                                                    → 전달기 + SSH → GPU 서버 Gemma :11434
+                                                    → 전달기 + SSH → GPU 서버 Whisper :18081
+                                                    → 전달기 + SSH → GPU 서버 Laya :18761
                       weather 배치 → KMA/KASI → PostGIS
 브라우저 → 외부 OSM 타일 (직접 요청)
 ```
@@ -48,31 +44,20 @@ PC AI 터널은 [PC AI 안내](pc_ai/README.md)의 `start.ps1 -ConnectVm -Tunnel
   HTTP 요청은 Nginx error 497 처리로 HTTPS 주소로 이동합니다. 서버 인증서를 확인한 뒤
   브라우저 예외 접속 또는 신뢰 등록 후 실제 마이크 권한을 확인합니다.
   보관된 인증서 만료 기록은 2027-10-20 UTC이며 실제 인증서로 재확인합니다.
-- PC의 SSH 연결 관리자가 세 역방향 loopback 포트를 유지하고 VM 전달기가 앱 네트워크로 연결합니다.
-  모델 API를 인터넷에 공개하지 않으며 gateway 주소·방화벽·SSH 지문은 실제 환경에 맞춥니다.
-- VM backend는 `OLLAMA_BASE_URL=http://host.docker.internal:11439`,
-  `OLLAMA_MODEL=gemma4:e2b-it-qat`, `STT_REMOTE_URL=http://host.docker.internal:11440`,
-  `LAYA_PREVIEW_URL=http://host.docker.internal:18763`을 사용합니다.
-- 음성은 PC의 `pc-whisper`에서 CPU INT8·2스레드로 처리합니다.
-  `STT_LOCAL_FALLBACK=false`이므로 PC 연결 실패 시 VM에서 Whisper를 실행하지 않습니다.
-  `backend/app/services/gpu_stt_server.py`는 파일 이름과 달리 현재 PC에서 CPU 모드로 실행합니다.
-- 실제 DB·날씨 키·모델 설정은 VM `private/service-env/`에 보관합니다.
-  로컬은 비공개 `.env`와 `deployment/compose.pc-ai.yml`을 사용합니다.
-  일반 Compose·VM override·단일 GPU 템플릿은 이전 설치용이며 현재 runtime을 덮어쓰지 않습니다.
+- 모델 API는 GPU 서버의 루프백에 바인딩합니다. VM 전달기는 앱 Docker 네트워크에서만 요청을 받아 SSH 루프백 포트로 전달합니다.
+- FastAPI는 `host.docker.internal`의 Gemma `:11441`, Whisper `:11442`, Laya `:18765`를 사용합니다. 실제 모델 설정과 DB·날씨 키는 VM `private/service-env/`에 둡니다.
+- Whisper는 CUDA INT8 FP16으로 실행합니다. `STT_LOCAL_FALLBACK=false`에서는 연결 장애를 앱 오류로 전달합니다.
+- 로컬 Compose와 단일 GPU 서버 템플릿은 별도 설치에 사용합니다. 모델 포트 매핑과 systemd 단위는 [AI 연결과 복구](../docs/ai-setup.md)를 참고하세요.
 
-### 입력 중 요구사항 분석: PC Laya
+### 입력 중 요구사항 분석
 
-로컬·VM은 PC CPU의 ONNX 실행기에서 Laya `laya-b3522f4d7939`를 사용합니다.
-로컬 backend는 `http://pc-laya:18761`, VM backend는 위 전달기 주소를 사용합니다.
-검증한 이미지·ONNX·메타데이터는 별도 이관해야 하며 Git 복제로 설치되지 않습니다.
-현재 PC AI override는 `INTENT_PREVIEW_PROVIDER=laya`, `LAYA_PREVIEW_ENABLED=true`,
-`JEV_PREVIEW_ENABLED=false`를 설정합니다. 일반 템플릿의 비활성 기본값과 구분합니다.
+Laya는 GPU 서버에서 PyTorch CUDA로 `Laya4_best3300`을 실행합니다. 운영 VM은 `INTENT_PREVIEW_PROVIDER=laya`, `LAYA_PREVIEW_ENABLED=true`, `JEV_PREVIEW_ENABLED=false`를 사용합니다. 가중치와 실행 환경은 별도 이관 자산입니다.
 
 상태 API `/api/agent/intent-preview/status`의 세 true와 실제 POST 응답의
-`model=laya-b3522f4d7939`·8개 카드 판정을 확인합니다. 모델이 늦게 준비되면 화면이
+`model=laya-f2c270e121ef`·8개 카드 판정을 확인합니다. 모델이 늦게 준비되면 화면이
 5초 간격으로 상태를 재확인하고 준비 후 현재 입력을 분석합니다. 화면 종료 시 재확인을 중단합니다.
 Laya 실패 시 유료 Jev 자동 fallback은 없습니다.
-[PC 모델 준비·연결](pc_ai/README.md)과 [Laya 계약·검증](../docs/laya-preview-provider.md)을 따릅니다.
+[Laya 계약·검증](../docs/laya-preview-provider.md)을 따릅니다.
 
 VM Docker CLI가 기존 Buildx/Compose를 못 찾으면 데몬 재시작 전에 client plugin 경로를 확인합니다.
 현재 구성의 `cliPluginsExtraDirs`는 `/usr/libexec/docker/cli-plugins`를 가리킵니다.
@@ -126,8 +111,8 @@ python3 ~/safealley-deploy/runtime/update.py status
 ```
 
 도구는 체크섬·manifest·파일 경로 검증 → DB 백업·검증 → 변경된 backend/frontend/weather
-이미지 빌드 → Nginx TLS 설정 검사 → 앱 컨테이너 교체 → HTTPS/API/정적 파일·PC 모델 연결을 확인합니다.
-database 컨테이너·기존 데이터 볼륨·외부 포트·터널·PC 모델은 일반 업데이트에서 교체하지 않습니다.
+이미지 빌드 → Nginx TLS 설정 검사 → 앱 컨테이너 교체 → HTTPS/API/정적 파일과 GPU 모델 연결을 확인합니다.
+일반 앱 업데이트는 database 컨테이너·데이터 볼륨·외부 포트·모델 터널·GPU 서비스를 보존합니다.
 같은 커밋은 검증과 이미지 정리만 하고 빌드·교체하지 않습니다.
 `--rebuild`는 동일 버전의 재빌드·교체를 명시적으로 요청합니다.
 
@@ -194,9 +179,9 @@ status/update는 운영 설정을 임의로 최신 기본값으로 바꾸지 않
 
 ## 이전 GPU 구성과 별도 설치 대안
 
-이 절은 과거 설치 호환용입니다. 현재 PC AI 구성에 적용하지 않습니다.
+이 절은 개발 환경과 별도 설치에서 사용하는 구성입니다.
 루트 Compose·VM override·단일 GPU 템플릿의 기본 모델 `gemma4:26b`는 유지합니다.
-현재 PC AI override는 `gemma4:e2b-it-qat`와 CPU Whisper·Laya를 명시합니다.
+과거 PC AI override는 `gemma4:e2b-it-qat`와 CPU Whisper·Laya를 명시합니다. [PC 시험 기록](pc_ai/README.md)
 
 ### 이전 노트북 개발 환경에서 GPU 음성 사용
 
@@ -206,7 +191,7 @@ status/update는 운영 설정을 임의로 최신 기본값으로 바꾸지 않
 `127.0.0.1:11436` 터널을 엽니다. 서버 접속에는 노트북 터널이 필요하지 않습니다.
 키와 서버 지문은 사용자 `.ssh`에 두고 저장소에 넣지 않습니다. 로컬 비공개 `.env`에는
 `STT_REMOTE_URL=http://host.docker.internal:11436`을 설정합니다. GPU 연결이 끊기면
-이전 VM 구성처럼 로컬 Docker 백엔드의 CPU Whisper로 대체됩니다. 현재 PC AI 구성에는 이 대체 정책을 적용하지 않습니다. 터널이 살아 있는지는
+이 로컬 구성에서는 Docker 백엔드의 CPU Whisper로 대체됩니다. 터널이 살아 있는지는
 `http://127.0.0.1:11436/health`로, 실제 음성 응답의 `device`가 `cuda`인지로 확인합니다.
 
 ### 단일 GPU 서버 대안
@@ -277,8 +262,8 @@ frontend 이미지 빌드는 공개 정적 파일의 권한을 디렉터리 755/
 ## 검증·운영
 
 [전체 테스트](../docs/testing.md), [배포 점검](../docs/deployment-checklist.md)을 따릅니다.
-소스 테스트 통과는 실제 PC 모델/음성/포워딩/HTTPS 검증의 대체가 아닙니다.
-실제 요청 후 PC의 ollama ps, 대상 DB·migration·정밀 시설 좌표·타일·날씨를 확인합니다.
+실제 요청에서 모델 응답, 음성 변환, SSH 전달과 HTTPS를 별도로 검증합니다.
+GPU 서버의 `ollama ps`와 대상 DB·migration·정밀 시설 좌표·타일·날씨를 확인합니다.
 proxy는 스트림 buffering off, query 읽기 timeout 660초, 음성 업로드 8MB·음성 proxy 읽기 timeout 180초를 유지합니다.
 녹음 길이는 backend 기준 30초이며 브라우저는 29초에 자동 중지합니다. 180초는 녹음 길이가 아닙니다.
 마이크는 localhost 개발 또는 HTTPS에서 사용합니다.

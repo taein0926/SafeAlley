@@ -90,7 +90,7 @@ Jev 호출, 실제 LLM 추론, 추천 이력 DB 쓰기는 수행하지 않는다
 
 ## 배포 후 연결 확인
 
-2026-11-03에 실제로 통과한 항목과 미실행 항목은 [VM 배포 기록](vm-deployment-2026-11-03.md)에 구분합니다.
+2026-12-14 GPU 서버 전환의 실측 결과와 범위는 [전환 검증](vm-gpu-deployment-2026-12-14.md)에 기록한다. 이전 앱 배포는 [2026-11-03 VM 배포](vm-deployment-2026-11-03.md)를 참고한다.
 
 VM에서는 먼저 아래 읽기/연결 검사를 실행한다. update 명령은 새 배포본을 실제로 적용할 때만 사용한다.
 
@@ -103,22 +103,22 @@ status는 네 컨테이너의 상태·고정 설정 경로·이미지, HTTPS 인
 프론트 JS/CSS·DB health와 적용된 Ollama 모델 목록·Whisper/Laya ready endpoint를 확인한다.
 날씨 값·지도 전체 데이터·실제 LLM 추론·음성 전사 정확도를 검사하는 명령은 아니다.
 backend/frontend의 healthy 상태와 `/api/health`, 지도 타일을 확인한다.
-backend의 실제 `OLLAMA_MODEL`과 적용된 `OLLAMA_BASE_URL`의 Ollama 응답을 대조한다.
+backend의 실제 `OLLAMA_MODEL=gemma4:e2b`와 `OLLAMA_BASE_URL`의 Ollama 응답을 대조하고, 모델 호출 직후 GPU 서버에서 `ollama ps`를 확인한다.
 저장소 VM override의 모델 기본값은 실제 비공개 서버 설정을 증명하지 않는다.
 
 승인된 HTTPS 또는 localhost 접속에서 짧은 음성을 직접 녹음하고 브라우저 개발자 도구의
-`/api/speech/transcribe` 응답에서 `model=small`, `device=cpu`, 인식 텍스트를 확인한다.
-현재 PC AI 구성에서는 `device=cpu`가 정상이다. 실행 호스트는 적용된 `STT_REMOTE_URL`과 PC health로 확인한다.
-`STT_LOCAL_FALLBACK=false`를 확인하고 PC 연결 실패 시 VM CPU 대체가 없는지 격리된 테스트로 검증한다.
-응답의 `latency_ms`는 디코딩·추론 내부 시간이며 브라우저↔VM↔PC 전체 왕복 시간은 아니다.
+`/api/speech/transcribe` 응답에서 운영 VM의 `model=small`, `device=cuda`, 인식 텍스트를 확인한다.
+적용된 `STT_REMOTE_URL`과 GPU 서버 health를 대조한다. `STT_LOCAL_FALLBACK=false`의 장애 동작은 격리 환경에서 검증한다.
+응답의 `latency_ms`는 디코딩·추론 내부 시간이다. 공개 웹 API의 왕복 시간은 별도로 잰다.
+Laya는 상태 API의 세 값이 모두 `true`인지 보고, 첫 예시 문장에서 `laya-f2c270e121ef`와 조건 카드 8개를 확인한다. [모델 연결 확인](ai-setup.md)
 실제 모델 호출·마이크·공간 경로 확인은 mock 테스트와 구분해서 보고한다.
 
 VM 이미지 정리는 `runtime/update.py clean-images --dry-run`으로 대상을 먼저 확인한다.
 업데이터 안전 테스트에는 현재·직전 복구 이미지, 중지된 컨테이너, Workhub 등 다른 프로젝트의
 태그·digest 공유 보호, 삭제 직전 재조회, 태그 변경·Docker 오류 시 중단 검사가 포함된다.
 전체 이미지/빌드 캐시 prune과 강제 삭제는 하지 않으며, 실제 정리 후에는 보호 참조·컨테이너
-동일성 및 HTTPS·PC 모델 endpoint를 재확인한다. 이는 실제 롤백 실행이나 DB 복원 시험은 아니다.
+동일성 및 HTTPS·GPU 모델 endpoint를 재확인한다. 실제 롤백과 DB 복원은 별도 시험으로 진행한다.
 이미지 이름 규칙은 한국 시간 변환·날짜 경계·커밋 형식·기존 태그 덮어쓰기 차단 및
 `safealley-release/database` 보존을 테스트한다. DB는 앱 이미지 태그 생성/재빌드 대상에서 제외한다.
-이전 실행 템플릿의 모델 기본값 일치와 현재 PC AI override의 별도 모델 설정, OSM의 비데모 기본값, 건물 CLI의 MOLIT 기본 출처와 명시적
+이전 실행 템플릿의 모델 기본값 일치와 개발용 PC AI override의 별도 모델 설정, OSM의 비데모 기본값, 건물 CLI의 MOLIT 기본 출처와 명시적
 출처 유지도 회귀 검사한다. 건물 source 불일치 검사는 모의 DB 연결로 실제 접속 전에 중단됨을 확인한다.

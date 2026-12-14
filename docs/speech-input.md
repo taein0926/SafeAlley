@@ -1,6 +1,6 @@
 # 문장 입력의 음성 입력
 
-마이크 버튼으로 녹음한 음성을 FastAPI가 받아 PC의 Whisper small CPU로 변환한다.
+마이크 버튼으로 녹음한 음성을 VM의 FastAPI가 받아 GPU 서버의 Whisper `small`에 전달한다.
 문장 해석·경로 탐색·실시간 조건 분석 서비스와 별개의 입력 보조 기능이다.
 
 ## 사용 흐름
@@ -19,29 +19,20 @@
 
 ## 실행 구조
 
-현재 로컬 실행은 [PC AI 준비 절차](../deployment/pc_ai/README.md)를 따른다.
+운영 요청은 브라우저 → VM FastAPI → Docker 내부 전달기 `host.docker.internal:11442` →
+VM 전용 SSH 터널 → GPU 서버의 Whisper `127.0.0.1:18081` 순서로 처리한다.
+Whisper는 `STT_MODEL=small`, `STT_DEVICE=cuda`에서 CUDA INT8 FP16을 사용하고 동시 추론은 한 건으로 제한한다.
+`STT_LOCAL_FALLBACK=false`일 때 모델 연결 장애를 사용자에게 안내한다. [서버 AI 연결](ai-setup.md)
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File deployment/pc_ai/start.ps1
-```
-
-로컬은 브라우저 → 로컬 FastAPI → `pc-whisper:18081`, VM은 브라우저 → VM FastAPI →
-전달기 `host.docker.internal:11440` → 비공개 SSH 역방향 터널 → PC Whisper 순서로 처리한다.
-PC `pc-whisper`는 `STT_MODEL=small`, CPU INT8·2스레드로 모델을 준비하고 동시 추론을 한 건으로 제한한다.
-현재 로컬·VM은 `STT_LOCAL_FALLBACK=false`이므로 PC 연결 실패 시 backend 모델로 대체하지 않고 오류를 안내한다.
-VM 앱 소스 갱신은 고정 `runtime/update.py`를 사용한다.
-
-PC 실행기는 [gpu_stt_server.py](../backend/app/services/gpu_stt_server.py),
+GPU 실행기는 [gpu_stt_server.py](../backend/app/services/gpu_stt_server.py),
 FastAPI 중계·선택형 대체 구현은 [speech_service.py](../backend/app/services/speech_service.py)에 있다.
-파일명과 달리 현재 실행기는 CPU 모드를 사용한다. 기존 GPU/CPU 대체 기능은 이전 설치 호환용이다.
-PC AI Compose는 `HF_HUB_OFFLINE=1`이며 기존 `stt_models` 볼륨의 모델 캐시가 필요하다.
-캐시는 Git에 없고 녹음 보관소도 아니다. 새 PC에서는 승인된 모델 캐시를 별도로 준비한다.
+GPU 서버에서 `HF_HUB_OFFLINE=1`과 기존 모델 캐시를 사용한다. 모델 파일은 별도 보관한다.
+로컬 실행 예시는 [PC AI 개발 기록](../deployment/pc_ai/README.md)을 참고한다.
 
 `POST /api/speech/transcribe`는 raw audio body를 받고
 `text / language / model / device / duration_s / latency_ms`를 반환한다.
-현재 정상 응답은 `model=small`, `device=cpu`다. `device`만으로 실행 호스트를 구분할 수 없으므로 PC 서비스 health와 적용된 `STT_REMOTE_URL`도 확인한다.
-`latency_ms`는 각 인식 함수 내부의 디코딩·추론 시간으로, 브라우저 전송과
-VM↔PC 전송을 모두 포함한 사용자 체감 시간이 아니다.
+운영 응답은 `model=small`, `device=cuda`다. 적용된 `STT_REMOTE_URL`과 GPU 서버의 `/health`에서 실행 위치를 대조한다.
+`latency_ms`는 Whisper 내부의 디코딩·추론 시간이다. 브라우저와 VM·GPU 서버 사이 전송 시간은 별도로 측정한다.
 
 - 지원 형식: WebM, Ogg, WAV, MP4.
 - 413: 크기·길이 초과.
@@ -51,8 +42,7 @@ VM↔PC 전송을 모두 포함한 사용자 체감 시간이 아니다.
 
 ## 개인정보·제한
 
-사용자가 누를 때만 마이크 권한을 요청한다. 음성은 SafeAlley backend를
-거쳐 PC의 Whisper로 전달되며 공개 외부 STT API에는 보내지 않는다.
+사용자가 누를 때만 마이크 권한을 요청한다. 음성은 SafeAlley 백엔드와 비공개 터널을 거쳐 GPU 서버의 Whisper로 전달된다.
 앱은 음성과 STT 텍스트를
 파일·DB·로그에 저장하지 않고 Nginx 음성 요청 버퍼링도 비활성화한다.
 이후 길찾기나 실시간 조건 분석에 전달되는 문장은 각 서비스의 정책을 따른다.
@@ -66,6 +56,4 @@ HTTPS가 필요하다. 공개 서비스에서는 인증·요청 제한·디코�
 예외 접속 또는 신뢰 등록 후 마이크 권한을 허용하고 실제 녹음을 확인한다.
 HTTPS API 응답만으로 브라우저 마이크 사용 가능 여부를 단정하지 않는다.
 
-테스트 방법은 [테스트 안내](testing.md)를 따른다. mock 테스트는 사용자
-마이크·실제 발화의 정확도를 보장하지 않는다. 과거 합성 음성의 처리 시간과
-당시 테스트 개수는 현재 성능 안내에서 제거했다.
+브라우저 개발자 도구에서 실제 마이크 요청을 확인하는 절차는 [테스트 안내](testing.md)에 있다. GPU 전환 당시에는 합성 음성으로 공개 웹 API부터 받아쓰기까지 확인했다. [실제 검증 기록](vm-gpu-deployment-2026-12-14.md)

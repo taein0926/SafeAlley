@@ -25,9 +25,9 @@
 
 ## 서비스 구성도
 
-![안전골목길 서버 배치 구성도. 브라우저, FastAPI, PostGIS와 Laya 4차를 포함한 GPU 모델 서비스의 연결](docs/assets/service-architecture.svg)
+![안전골목길 서비스 구성도. 웹·FastAPI·PostGIS는 VM에서, Gemma·Whisper·Laya 4차는 별도 GPU 서버에서 실행](docs/assets/service-architecture.svg)
 
-FastAPI가 PostGIS의 공간 데이터를 조회해 경로를 계산합니다. Laya 4차는 입력 중 조건 미리보기, Ollama의 Gemma E2B는 최종 요청 해석, faster-whisper는 음성 인식을 맡습니다. [아키텍처](docs/architecture.md) · [Laya 구성](docs/laya-preview-provider.md)
+서비스 VM에서 웹·FastAPI·PostGIS·날씨 배치를 실행합니다. FastAPI는 장소 조회와 경로 계산을 맡고, VM 전용 SSH 터널로 별도 GPU 서버의 Ollama `gemma4:e2b`, Whisper `small`, Laya 4차 `Laya4_best3300`을 호출합니다. 이 구성은 사용자 PC를 켜 둘 필요 없이 동작합니다. [아키텍처](docs/architecture.md) · [AI 연결과 복구](docs/ai-setup.md)
 
 ## 로컬 실행
 
@@ -41,7 +41,7 @@ docker compose up -d --build
 
 ## 담당 작업
 
-학교 현장실습에서 공간정보 처리, 지도와 경로 API 연결, 기존 AI 모델의 기능 연동, VM 배포 검증을 수행했습니다. 개발에 Codex를 활용했습니다. [배포 검증 기록](docs/vm-deployment-2026-11-03.md)
+학교 현장실습에서 공간정보 처리, 지도와 경로 API 연결, 기존 AI 모델의 기능 연동, VM 배포 검증을 수행했습니다. 개발에 Codex를 활용했습니다. [GPU 서버 전환 검증](docs/vm-gpu-deployment-2026-12-14.md) · [이전 VM 배포 기록](docs/vm-deployment-2026-11-03.md)
 
 ## 문서
 

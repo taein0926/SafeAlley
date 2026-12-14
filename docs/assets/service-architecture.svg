@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2000" height="940" viewBox="0 0 2000 940" role="img" aria-labelledby="title description">
 <title id="title">SafeAlley 서버 배포 구성도</title>
-<desc id="description">브라우저는 HTTPS로 서비스 서버에 접속한다. Nginx는 React·CesiumJS 화면을 제공하고 /api 요청을 FastAPI로 중계한다. FastAPI는 PostgreSQL·PostGIS를 조회하고 서버 내부 API로 GPU의 Gemma·Laya 4차(Laya4_best3300)·Whisper를 호출한다. OSM 배경 타일은 브라우저가 직접 요청한다.</desc>
+<desc id="description">브라우저는 HTTPS로 서비스 VM에 접속하고 OSM 배경 타일을 직접 요청해 지도를 그린다. VM의 Nginx는 /api 요청을 FastAPI로 중계한다. FastAPI는 PostgreSQL·PostGIS를 조회하고 Docker 내부 전달기와 VM 전용 SSH 터널을 거쳐 별도 GPU 서버의 루프백 API를 호출한다. GPU 서버는 Ollama gemma4:e2b, Laya4_best3300, Whisper small을 실행한다.</desc>
 <defs>
 <style>
 text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif;fill:#23374b}
@@ -47,6 +47,7 @@ text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif
 <rect x="40" y="190" width="284" height="300" rx="22" class="card"/>
 <use href="#browser" x="56" y="230" width="254" height="146"/>
 <text x="182" y="436" text-anchor="middle" class="node-title">PC 브라우저</text>
+<text x="182" y="469" text-anchor="middle" class="small">지도 렌더링 · WebGL</text>
 <rect x="40" y="650" width="284" height="210" rx="22" class="card"/>
 <use href="#map" x="136" y="683" width="92" height="92"/>
 <text x="182" y="817" text-anchor="middle" class="product">OSM 배경 타일</text>
@@ -65,7 +66,7 @@ text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif
 <use href="#python" x="905" y="212" width="120" height="120"/>
 <text x="965" y="378" text-anchor="middle" class="node-title">Backend</text>
 <text x="965" y="420" text-anchor="middle" class="product">Python · FastAPI</text>
-<text x="965" y="460" text-anchor="middle" class="body" style="font-size:21px">Laya 중계 · Nominatim 연동</text>
+<text x="965" y="460" text-anchor="middle" class="body" style="font-size:21px">모델 중계 · 장소 조회</text>
 <rect x="1195" y="190" width="330" height="300" rx="22" class="card"/>
 <use href="#database" x="1300" y="212" width="120" height="120"/>
 <text x="1360" y="378" text-anchor="middle" class="node-title">Database</text>
@@ -81,23 +82,26 @@ text{font-family:'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif
 <rect x="1207" y="550" width="306" height="42" rx="17" class="banner"/><text x="1360" y="577.72" text-anchor="middle" class="header" style="font-size:28px">데이터 구축 · 갱신</text>
 <use href="#gear" x="1218" y="608" width="36" height="36"/>
 <text x="1270" y="621" text-anchor="start" class="product" style="font-size:24px">data_pipeline</text>
-<text x="1270" y="647" text-anchor="start" class="small">필요 시 실행</text>
+<text x="1270" y="647" text-anchor="start" class="small">별도 작업 환경에서 적재</text>
 <use href="#facility" x="1218" y="655" width="36" height="29"/>
 <text x="1270" y="677" text-anchor="start" class="product" style="font-size:24px">weather · 주기 수집</text>
 <path d="M1360 540V502" class="support-line" marker-end="url(#simple-support)"/>
 <text x="1380" y="526" text-anchor="start" class="label">DB 적재</text>
-<rect x="650" y="750" width="630" height="150" rx="24" class="section"/>
-<rect x="664" y="762" width="602" height="45" rx="17" class="banner"/><text x="965" y="791.7" text-anchor="middle" class="header" style="font-size:28px">서버 모델 서비스 · GPU</text>
-<use href="#ollama" x="688" y="821" width="54" height="70"/>
-<text x="846" y="840" text-anchor="middle" class="product">Ollama</text>
-<text x="846" y="875" text-anchor="middle" class="product" style="font-size:25px">E2B · GPU</text>
-<text x="975" y="840" text-anchor="middle" class="product" style="font-size:25px">Laya 4차</text>
-<text x="975" y="875" text-anchor="middle" class="product" style="font-size:20px">ONNX · GPU</text>
-<text x="1140" y="840" text-anchor="middle" class="product" style="font-size:25px">faster-whisper</text>
-<text x="1140" y="875" text-anchor="middle" class="product" style="font-size:20px">small · GPU</text>
-<path d="M965 490V738" class="support-line" marker-end="url(#simple-support)"/>
-<text x="985" y="646" text-anchor="start" class="label" style="font-size:23px">AI 모델 요청</text>
-<text x="985" y="676" text-anchor="start" class="label">서버 내부 API</text>
+<rect x="585" y="750" width="760" height="150" rx="24" class="section"/>
+<rect x="599" y="762" width="732" height="45" rx="17" class="banner"/><text x="965" y="791.7" text-anchor="middle" class="header" style="font-size:28px">별도 GPU 서버 · NVIDIA A2</text>
+<use href="#ollama" x="626" y="821" width="54" height="70"/>
+<text x="754" y="840" text-anchor="middle" class="product">Ollama</text>
+<text x="754" y="875" text-anchor="middle" class="product" style="font-size:20px">gemma4:e2b</text>
+<text x="965" y="840" text-anchor="middle" class="product">Laya 4차 · CUDA</text>
+<text x="965" y="875" text-anchor="middle" class="product" style="font-size:20px">Laya4_best3300</text>
+<text x="1185" y="840" text-anchor="middle" class="product">faster-whisper</text>
+<text x="1185" y="875" text-anchor="middle" class="product" style="font-size:20px">small · CUDA</text>
+<path d="M965 490V559" class="support-line" marker-end="url(#simple-support)"/>
+<rect x="828" y="568" width="274" height="52" rx="16" class="card"/>
+<text x="965" y="602" text-anchor="middle" class="product" style="font-size:22px">Docker 내부 전달기</text>
+<path d="M965 620V738" class="support-line" marker-end="url(#simple-support)"/>
+<text x="985" y="656" text-anchor="start" class="label" style="font-size:22px">VM 전용 SSH 터널</text>
+<text x="985" y="685" text-anchor="start" class="label">GPU 루프백 API</text>
 <rect x="1600" y="12" width="388" height="916" rx="26" class="section"/>
 <rect x="1616" y="28" width="356" height="86" rx="17" class="banner"/><text x="1794" y="84.76" text-anchor="middle" class="header" style="font-size:32px">원천 데이터</text>
 <rect x="1622" y="190" width="344" height="120" rx="22" class="card"/>

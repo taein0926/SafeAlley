@@ -1,6 +1,6 @@
 # PC의 Gemma·Whisper·Laya를 함께 사용하는 구성
 
-로컬 웹과 VM 웹은 같은 PC 모델을 사용한다. FastAPI의 경로 계산과 DB 접근은 각 서버에 남는다.
+이 문서는 로컬 개발과 이전 VM의 PC 모델 연결 기록이다. 현재 운영 VM은 별도 GPU 서버로 연결한다. [현재 서버 AI 구성](../../docs/ai-setup.md)
 이전 외부 GPU 서버는 이 구성에서 사용하지 않는다.
 
 | 기능 | PC 실행 위치 | VM backend의 연결 주소 |

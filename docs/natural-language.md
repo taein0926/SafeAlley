@@ -20,8 +20,8 @@ SQL·좌표를 모델이 임의 생성하도록 하지 않습니다.
 
 ## 입력 중 미리보기(Laya / Jev)
 
-현재 로컬·VM은 PC CPU의 Laya ONNX `laya-b3522f4d7939`를 사용합니다. FastAPI가 모델 해시·입력 버전·
-8개 판단값을 검사하고 고정 v6 보정을 적용합니다. 최종 검색은 PC의 Gemma4 E2B가 해석합니다.
+운영 VM의 FastAPI는 GPU 서버의 Laya 4차 `Laya4_best3300`을 호출합니다. 모델 해시·입력 버전·
+8개 판단값을 검사하고 고정 v6 보정을 적용합니다. 최종 검색은 GPU 서버의 Ollama `gemma4:e2b`가 해석하고, 경로 계산은 VM이 처리합니다.
 Laya는 TypeSafe API 키를 사용하지 않으며 장애 시 Jev를 자동 호출하지 않습니다.
 연결·선택·복구는 [Laya 안내](laya-preview-provider.md)를 따릅니다. 아래 Jev 설명은 해당 provider를
 명시적으로 선택했을 때의 동작이며, 새 설치 템플릿 기본값은 Jev 선택·미리보기 비활성입니다.
