@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     db_port: int = Field(default=5432)
     db_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)
     route_snap_max_distance_m: float = Field(default=500, gt=0, le=5000)
+    route_graph_cache_seconds: float = Field(default=300, ge=0, le=86400)
     safe_route_distance_weight: float = Field(default=1.0, gt=0, le=100)
     safe_route_risk_weight: float = Field(default=5.0, ge=0, le=100)
     safety_cctv_weight: float = Field(default=0.40, ge=0, le=1)

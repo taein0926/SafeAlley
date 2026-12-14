@@ -156,12 +156,18 @@ def list_road_segments(
         raise RoadRepositoryError("Failed to query road segments") from exc
 
 
-def find_nearest_road_node(
+_SNAP_PREFILTER_RADIUS_M = 2000.0
+
+
+def _query_nearest_road_node(
     longitude: float,
     latitude: float,
     source: str | None = None,
-) -> NearestRoadNode | None:
-    query = """
+    *,
+    search_radius_m: float | None = None,
+) -> dict[str, object] | None:
+    radius_clause = "AND ST_DWithin(geom, input_point.geom, %s)" if search_radius_m is not None else ""
+    query = f"""
         WITH input_point AS (
             SELECT ST_Transform(
                 ST_SetSRID(ST_MakePoint(%s, %s), 4326),
@@ -169,10 +175,11 @@ def find_nearest_road_node(
             ) AS geom
         ),
         selected_roads AS (
-            SELECT *
-            FROM road_segments
+            SELECT source_node_id, target_node_id, geom
+            FROM road_segments, input_point
             WHERE (%s::text IS NULL OR source = %s)
               AND COALESCE((properties->'osm_pedestrian'->>'allowed')::boolean, true)
+              {radius_clause}
         ),
         node_candidates AS (
             SELECT source_node_id AS node_id, ST_StartPoint(geom) AS geom
@@ -198,14 +205,32 @@ def find_nearest_road_node(
         ORDER BY distance_m
         LIMIT 1
     """
-
+    params: tuple[object, ...] = (
+        (longitude, latitude, source, source, search_radius_m)
+        if search_radius_m is not None
+        else (longitude, latitude, source, source)
+    )
     try:
         with connect_database() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(query, (longitude, latitude, source, source))
-                row = cursor.fetchone()
+                cursor.execute(query, params)
+                return cursor.fetchone()
     except psycopg.Error as exc:
         raise RoadRepositoryError("Failed to find the nearest road node") from exc
+
+
+def find_nearest_road_node(
+    longitude: float,
+    latitude: float,
+    source: str | None = None,
+) -> NearestRoadNode | None:
+    """Find the closest road node, using the GiST spatial index within 2 km first."""
+    row = _query_nearest_road_node(
+        longitude, latitude, source=source, search_radius_m=_SNAP_PREFILTER_RADIUS_M,
+    )
+    if row is None:
+        # Preserve exact SnapDistanceExceededError distance when a point is > 2 km away.
+        row = _query_nearest_road_node(longitude, latitude, source=source, search_radius_m=None)
 
     if row is None:
         return None

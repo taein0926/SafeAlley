@@ -1,11 +1,12 @@
 # 검색 처리와 캐시
 
-## 도로 그래프
+## 도로 그래프와 공간 조회 최적화
 
-generate_route_candidates는 검색마다 prepare_route를 한 번 실행합니다.
-출발/도착 snap과 PostGIS 조회·그래프 구성을 최단·맞춤 후보가 공유합니다.
-숨겨진 균형 후보나 다양성 penalty를 추가하지 않습니다.
-그래프는 요청 내에서만 재사용하며 다음 검색은 DB를 다시 읽습니다.
+- `generate_route_candidates`는 검색마다 `prepare_route`를 한 번 실행해 최단·맞춤 후보가 같은 그래프와 스냅 좌표를 공유합니다. 숨겨진 균형 후보나 다양성 penalty를 추가하지 않습니다.
+- `ROUTE_GRAPH_CACHE_SECONDS=300` (기본 5분, `0`이면 비활성화): 프로세스 메모리에 도로 source별 읽기 전용 `RoadGraph`와 보행/교차로 메타데이터를 보관해, 반복 검색마다 `road_segments` 전체(약 16,587개 구간)를 PostGIS에서 GeoJSON으로 변환·재구축하지 않습니다.
+- `get_osm_road_viewbox()` 역시 `ROUTE_GRAPH_CACHE_SECONDS` 동안 경계 상자(bounding box)를 메모리에 보관해, 건물/장소 검색 시 `road_segments` 전체 범위 계산이 매번 반복되지 않게 합니다.
+- `find_nearest_road_node()`는 먼저 기존 GiST 공간 인덱스(`ix_road_segments_geom_gist`)를 타는 반경 2km(`ST_DWithin`) 조건으로 가장 가까운 노드를 찾고, 2km 안에 도로가 없을 때만 전체 테이블 조회로 fallback해 기존 스냅 거리 초과 오류(`SnapDistanceExceededError`)를 그대로 유지합니다.
+- 그래프·경계 캐시는 잠금(`Lock`)으로 보호하며 빈 결과나 DB 오류는 저장하지 않습니다. 도로망 데이터를 갱신한 뒤에는 `ROUTE_GRAPH_CACHE_SECONDS` 경과 또는 백엔드 재시작으로 새 데이터를 반영합니다.
 
 현재 보행 우선/시설·계단·건널목 비용은 [routing.md](routing.md)를 따릅니다.
 

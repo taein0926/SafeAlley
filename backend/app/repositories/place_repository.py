@@ -1,8 +1,11 @@
 import re
+from threading import Lock
+from time import monotonic
 
 import psycopg
 from psycopg.rows import dict_row
 
+from app.core.config import get_settings
 from app.db.connection import connect_database
 
 
@@ -131,35 +134,54 @@ def find_place(name: str) -> dict[str, object] | None:
     return {key: value for key, value in rows[0].items() if key != "match_rank"}
 
 
+_viewbox_cache: tuple[float, tuple[float, float, float, float]] | None = None
+_viewbox_cache_lock = Lock()
+
+
+def clear_osm_road_viewbox_cache() -> None:
+    """Clear the cached OSM bounding box (used by tests or manual refresh)."""
+    global _viewbox_cache
+    with _viewbox_cache_lock:
+        _viewbox_cache = None
+
+
 def get_osm_road_viewbox() -> tuple[float, float, float, float]:
     """Return min lon/lat and max lon/lat for the loaded OSM routing area."""
+    global _viewbox_cache
+    ttl = get_settings().route_graph_cache_seconds
+    with _viewbox_cache_lock:
+        if ttl > 0 and _viewbox_cache is not None and monotonic() < _viewbox_cache[0]:
+            return _viewbox_cache[1]
 
-    query = """
-        SELECT
-            ST_XMin(extent) AS min_lon,
-            ST_YMin(extent) AS min_lat,
-            ST_XMax(extent) AS max_lon,
-            ST_YMax(extent) AS max_lat
-        FROM (
-            SELECT ST_Extent(ST_Transform(geom, 4326)) AS extent
-            FROM road_segments
-            WHERE source = 'osm'
-        ) bounds
-    """
-    try:
-        with connect_database() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(query)
-                row = cursor.fetchone()
-    except psycopg.Error as exc:
-        raise PlaceRepositoryError("OSM routing bounds are unavailable") from exc
-    if row is None or any(
-        row[key] is None for key in ("min_lon", "min_lat", "max_lon", "max_lat")
-    ):
-        raise PlaceRepositoryError("OSM routing bounds are unavailable")
-    return tuple(
-        float(row[key]) for key in ("min_lon", "min_lat", "max_lon", "max_lat")
-    )
+        query = """
+            SELECT
+                ST_XMin(extent) AS min_lon,
+                ST_YMin(extent) AS min_lat,
+                ST_XMax(extent) AS max_lon,
+                ST_YMax(extent) AS max_lat
+            FROM (
+                SELECT ST_Extent(ST_Transform(geom, 4326)) AS extent
+                FROM road_segments
+                WHERE source = 'osm'
+            ) bounds
+        """
+        try:
+            with connect_database() as connection:
+                with connection.cursor(row_factory=dict_row) as cursor:
+                    cursor.execute(query)
+                    row = cursor.fetchone()
+        except psycopg.Error as exc:
+            raise PlaceRepositoryError("OSM routing bounds are unavailable") from exc
+        if row is None or any(
+            row[key] is None for key in ("min_lon", "min_lat", "max_lon", "max_lat")
+        ):
+            raise PlaceRepositoryError("OSM routing bounds are unavailable")
+        bounds = tuple(
+            float(row[key]) for key in ("min_lon", "min_lat", "max_lon", "max_lat")
+        )
+        if ttl > 0:
+            _viewbox_cache = (monotonic() + ttl, bounds)
+        return bounds
 
 
 def cache_geocoded_place(place: dict[str, object], query_name: str) -> None:

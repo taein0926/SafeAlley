@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from datetime import time
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 from app.core.config import get_settings
@@ -321,6 +323,51 @@ class PreparedRoute:
     intersection_data_available: bool
 
 
+@dataclass(frozen=True)
+class _CachedRoadGraph:
+    """Read-only routing graph cached across requests per road source."""
+
+    graph: RoadGraph
+    has_pedestrian_version: bool
+    intersection_data_available: bool
+
+
+_road_graph_cache: dict[str | None, tuple[float, _CachedRoadGraph]] = {}
+_road_graph_cache_lock = Lock()
+
+
+def clear_road_graph_cache() -> None:
+    """Clear cached routing graphs (used by tests or manual refresh)."""
+    with _road_graph_cache_lock:
+        _road_graph_cache.clear()
+
+
+def _load_cached_road_graph(source: str | None = None) -> _CachedRoadGraph:
+    ttl = get_settings().route_graph_cache_seconds
+    with _road_graph_cache_lock:
+        if ttl > 0:
+            cached_entry = _road_graph_cache.get(source)
+            if cached_entry is not None and monotonic() < cached_entry[0]:
+                return cached_entry[1]
+
+        segments = list_routing_road_segments(source=source)
+        if not segments:
+            raise RoutingDataNotFoundError("The road graph is empty")
+
+        graph = _build_graph(segments)
+        loaded = _CachedRoadGraph(
+            graph=graph,
+            has_pedestrian_version=any(segment.pedestrian_version for segment in segments),
+            intersection_data_available=any(
+                segment.pedestrian_reference_version == "pedestrian-reference-v1"
+                for segment in segments
+            ),
+        )
+        if ttl > 0:
+            _road_graph_cache[source] = (monotonic() + ttl, loaded)
+        return loaded
+
+
 def get_custom_route(*, prepared, preferences, stairs_weight=0.0, crossing_weight=0.0,
                      time_context, **_):
     from app.services.routing.custom import custom_policy, find_custom_path
@@ -366,12 +413,9 @@ def prepare_route(
     _validate_snap_distance(start_node, "start")
     _validate_snap_distance(end_node, "end")
 
-    segments = list_routing_road_segments(source=source)
-    if not segments:
-        raise RoutingDataNotFoundError("The road graph is empty")
-
-    graph = _build_graph(segments)
-    if any(segment.pedestrian_version for segment in segments):
+    cached_graph = _load_cached_road_graph(source=source)
+    graph = cached_graph.graph
+    if cached_graph.has_pedestrian_version:
         from app.services.routing.snapping import connected_node_pair
         try:
             find_path(graph, start_node.node_id, end_node.node_id, lambda e: e.distance_m, 1)
@@ -390,10 +434,7 @@ def prepare_route(
             ]
     return PreparedRoute(
         graph=graph, start_node=start_node, end_node=end_node,
-        intersection_data_available=any(
-            segment.pedestrian_reference_version == "pedestrian-reference-v1"
-            for segment in segments
-        ),
+        intersection_data_available=cached_graph.intersection_data_available,
     )
 
 

@@ -4,6 +4,7 @@ from psycopg.types.json import Jsonb
 
 from app.db.connection import connect_database
 from app.main import app
+from app.services import route_service
 
 client = TestClient(app)
 REQUEST = {
@@ -22,11 +23,13 @@ def annotated_test_edge():
             "grade_separated": False, "bridge_ids": [],
         }}
         connection.execute("UPDATE road_segments SET properties=%s WHERE id=%s", (Jsonb(props), row[0]))
+    route_service.clear_road_graph_cache()
     try:
         yield
     finally:
         with connect_database() as connection:
             connection.execute("UPDATE road_segments SET properties=%s WHERE id=%s", (Jsonb(row[1]), row[0]))
+        route_service.clear_road_graph_cache()
 
 
 def test_intersection_schema_cost_and_reverse_metadata(annotated_test_edge):
